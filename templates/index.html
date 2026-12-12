@@ -1,0 +1,417 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BugFlow | Bug Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">B</div>
+            <div>
+                <h2>BugFlow</h2>
+                <small>Bug Management</small>
+            </div>
+        </div>
+
+        <p class="menu-label">WORKSPACE</p>
+
+        <nav>
+            <a href="#dashboard" class="nav-link active">◈ Dashboard</a>
+            <a href="#reports" class="nav-link">▤ Bug Reports</a>
+            <a href="#activity" class="nav-link">◷ Activity Logs</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                System Operational
+            </div>
+            <small>BugFlow v1.0</small>
+        </div>
+    </aside>
+
+    <main class="main-content" id="dashboard">
+
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb">Workspace / Overview</p>
+                <h1>Bug Triage Dashboard</h1>
+                <p class="subtitle">Monitor, classify and manage bug reports.</p>
+            </div>
+
+            <div class="topbar-right">
+                <span class="live-badge">
+                    <span class="status-dot"></span>
+                    Live System
+                </span>
+                <div class="profile">BT</div>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Statistics -->
+        <section class="stats-grid">
+
+            <div class="stat-card total-card">
+                <div class="stat-top">
+                    <span>Total Bugs</span>
+                    <span class="stat-icon blue">▤</span>
+                </div>
+                <h2>{{ stats.total }}</h2>
+                <small>All reported issues</small>
+            </div>
+
+            <div class="stat-card pending-card">
+                <div class="stat-top">
+                    <span>Pending Approval</span>
+                    <span class="stat-icon orange">◷</span>
+                </div>
+                <h2>{{ stats.pending }}</h2>
+                <small>Waiting for review</small>
+            </div>
+
+            <div class="stat-card approved-card">
+                <div class="stat-top">
+                    <span>Approved</span>
+                    <span class="stat-icon green">✓</span>
+                </div>
+                <h2>{{ stats.approved }}</h2>
+                <small>Approved reports</small>
+            </div>
+
+            <div class="stat-card rejected-card">
+                <div class="stat-top">
+                    <span>Rejected</span>
+                    <span class="stat-icon red">✕</span>
+                </div>
+                <h2>{{ stats.rejected }}</h2>
+                <small>Rejected reports</small>
+            </div>
+
+        </section>
+
+        <!-- Chart and Bug Form -->
+        <section class="content-grid">
+
+            <div class="panel chart-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Priority Overview</h3>
+                        <p>Distribution of reported bugs</p>
+                    </div>
+                    <span class="panel-tag">Analytics</span>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="priorityChart"></canvas>
+
+                    <div class="chart-center" id="chartCenter">
+                        <strong id="chartTotal">0</strong>
+                        <span>Total Bugs</span>
+                    </div>
+                </div>
+
+                <div class="chart-legend" id="chartLegend"></div>
+
+                <p class="chart-empty" id="chartEmpty" hidden>
+                    No bugs reported yet
+                </p>
+            </div>
+
+            <!-- Bug Submission Form -->
+            <div class="panel form-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Submit New Bug</h3>
+                        <p>Report an issue to the workflow</p>
+                    </div>
+                    <span class="form-icon">＋</span>
+                </div>
+
+                <form action="{{ url_for('submit_bug') }}" method="POST">
+
+                    <label>Bug Title</label>
+                    <input
+                        type="text"
+                        name="title"
+                        placeholder="Enter bug title"
+                    >
+
+                    <label>Description</label>
+                    <textarea
+                        name="description"
+                        placeholder="Describe the issue..."
+                    ></textarea>
+
+                    <label>Reporter Name</label>
+                    <input
+                        type="text"
+                        name="reporter"
+                        placeholder="Your name"
+                        required
+                    >
+
+                    <label>Severity</label>
+                    <select name="severity" required>
+                        <option value="">Select severity</option>
+                        <option value="Critical">Critical</option>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+
+                    <button type="submit" class="primary-btn">
+                        Submit Bug Report →
+                    </button>
+
+                </form>
+            </div>
+
+        </section>
+
+        <!-- Recent Bug Reports -->
+        <section class="panel reports-panel" id="reports">
+
+            <div class="panel-heading">
+                <div>
+                    <h3>Recent Bug Reports</h3>
+                    <p>Review and manage submitted issues</p>
+                </div>
+                <span class="panel-tag">{{ bugs|length }} Reports</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Bug Details</th>
+                            <th>Reporter</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                    {% for bug in bugs %}
+                        <tr>
+                            <td>#{{ bug.id }}</td>
+
+                            <td>
+                                <strong>{{ bug.title }}</strong>
+                                <small class="description-cell">
+                                    {{ bug.description }}
+                                </small>
+                            </td>
+
+                            <td>{{ bug.reporter }}</td>
+
+                            <td>
+                                <span class="priority {{ bug.priority|lower }}">
+                                    {{ bug.priority }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="status {{ bug.status|lower|replace(' ', '-') }}">
+                                    {{ bug.status }}
+                                </span>
+                            </td>
+
+                            <td>
+                                {% if bug.status == 'Pending Approval' %}
+                                <div class="action-buttons">
+
+                                    <form action="{{ url_for('approve_bug', bug_id=bug.id) }}" method="POST">
+                                        <button class="approve-btn" type="submit">
+                                            Approve
+                                        </button>
+                                    </form>
+
+                                    <form action="{{ url_for('reject_bug', bug_id=bug.id) }}" method="POST">
+                                        <button class="reject-btn" type="submit">
+                                            Reject
+                                        </button>
+                                    </form>
+
+                                </div>
+                                {% else %}
+                                    <span class="reviewed-label">Reviewed</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="empty-state">
+                                No bug reports yet. Submit your first report above.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- Activity Logs -->
+        <section class="panel logs-panel" id="activity">
+
+            <div class="panel-heading">
+                <div>
+                    <h3>Workflow Activity Logs</h3>
+                    <p>Recent automation events and decisions</p>
+                </div>
+                <span class="panel-tag">Latest 30 Events</span>
+            </div>
+
+            <div class="logs-list">
+                {% for log in logs %}
+                <div class="log-item">
+                    <span class="log-dot"></span>
+
+                    <div>
+                        <p>{{ log.message }}</p>
+                        <small>
+                            Bug #{{ log.bug_id }} · {{ log.created_at }}
+                        </small>
+                    </div>
+                </div>
+
+                {% else %}
+                <p class="empty-state">No activity recorded yet.</p>
+                {% endfor %}
+            </div>
+
+        </section>
+
+        <footer>
+            <p>BugFlow © 2026 · Bug Management Workflow</p>
+            <p>Powered by Python & Flask</p>
+        </footer>
+
+    </main>
+</div>
+
+<!-- Donut Chart -->
+<script>
+    const priorityData = {
+        critical: {{ bugs|selectattr('priority', 'equalto', 'Critical')|list|length }},
+        high: {{ bugs|selectattr('priority', 'equalto', 'High')|list|length }},
+        medium: {{ bugs|selectattr('priority', 'equalto', 'Medium')|list|length }},
+        low: {{ bugs|selectattr('priority', 'equalto', 'Low')|list|length }}
+    };
+
+    const totalBugs =
+        priorityData.critical +
+        priorityData.high +
+        priorityData.medium +
+        priorityData.low;
+
+    const chartCanvas = document.getElementById('priorityChart');
+    const chartCenter = document.getElementById('chartCenter');
+    const chartTotal = document.getElementById('chartTotal');
+    const chartLegend = document.getElementById('chartLegend');
+    const chartEmpty = document.getElementById('chartEmpty');
+
+    chartTotal.textContent = totalBugs;
+
+    const chartItems = [
+        {
+            label: 'Critical',
+            count: priorityData.critical,
+            color: '#7F3027'
+        },
+        {
+            label: 'High',
+            count: priorityData.high,
+            color: '#B3392F'
+        },
+        {
+            label: 'Medium',
+            count: priorityData.medium,
+            color: '#D9A441'
+        },
+        {
+            label: 'Low',
+            count: priorityData.low,
+            color: '#264653'
+        }
+    ];
+
+    chartLegend.innerHTML = chartItems.map(item => `
+        <div class="chart-legend-item">
+            <span
+                class="chart-legend-dot"
+                style="background:${item.color}"
+            ></span>
+            <span>${item.label}: ${item.count}</span>
+        </div>
+    `).join('');
+
+    if (totalBugs === 0) {
+        chartCanvas.hidden = true;
+        chartCenter.style.display = 'none';
+        chartLegend.style.display = 'none';
+        chartEmpty.hidden = false;
+
+    } else {
+        chartEmpty.hidden = true;
+
+        const chartCardColor = getComputedStyle(document.documentElement)
+            .getPropertyValue('--panel')
+            .trim();
+
+        new Chart(chartCanvas, {
+            type: 'doughnut',
+
+            data: {
+                labels: chartItems.map(item => item.label),
+
+                datasets: [{
+                    data: chartItems.map(item => item.count),
+                    backgroundColor: chartItems.map(item => item.color),
+                    borderColor: chartCardColor,
+                    borderWidth: 3,
+                    hoverOffset: 4
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+    }
+</script>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>
